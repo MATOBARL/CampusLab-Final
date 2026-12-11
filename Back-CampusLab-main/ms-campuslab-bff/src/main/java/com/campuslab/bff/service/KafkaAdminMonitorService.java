@@ -6,8 +6,13 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.AlterConfigOp;
+import org.apache.kafka.clients.admin.ConfigEntry;
 import org.apache.kafka.clients.admin.GroupListing;
+import org.apache.kafka.clients.admin.NewPartitions;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.admin.TopicDescription;
+import org.apache.kafka.common.config.ConfigResource;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -100,5 +105,44 @@ public class KafkaAdminMonitorService {
     public void publishTestEvent(String topic, String key, Map<String, Object> payload) {
         kafkaTemplate.send(topic, key, payload);
         log.info("[KAFKA-ADMIN-BFF] Mensaje de prueba enviado al tópico '{}' con clave '{}'", topic, key);
+    }
+
+    public void createTopic(String topicName, int partitions, short replicationFactor, Map<String, String> configs) throws Exception {
+        try (AdminClient adminClient = AdminClient.create(kafkaAdmin.getConfigurationProperties())) {
+            NewTopic newTopic = new NewTopic(topicName, partitions, replicationFactor);
+            if (configs != null && !configs.isEmpty()) {
+                newTopic.configs(configs);
+            }
+            adminClient.createTopics(List.of(newTopic)).all().get(10, TimeUnit.SECONDS);
+            log.info("[KAFKA-ADMIN-BFF] Tópico creado: '{}' (particiones={}, réplicas={})", topicName, partitions, replicationFactor);
+        }
+    }
+
+    public void updateTopicConfig(String topicName, Integer newPartitions, Map<String, String> configs) throws Exception {
+        try (AdminClient adminClient = AdminClient.create(kafkaAdmin.getConfigurationProperties())) {
+            if (newPartitions != null && newPartitions > 0) {
+                adminClient.createPartitions(Map.of(topicName, NewPartitions.increaseTo(newPartitions)))
+                        .all().get(10, TimeUnit.SECONDS);
+            }
+            if (configs != null && !configs.isEmpty()) {
+                ConfigResource resource = new ConfigResource(ConfigResource.Type.TOPIC, topicName);
+                List<AlterConfigOp> ops = new ArrayList<>();
+                for (Map.Entry<String, String> entry : configs.entrySet()) {
+                    ops.add(new AlterConfigOp(
+                            new ConfigEntry(entry.getKey(), entry.getValue()),
+                            AlterConfigOp.OpType.SET
+                    ));
+                }
+                adminClient.incrementalAlterConfigs(Map.of(resource, ops)).all().get(10, TimeUnit.SECONDS);
+            }
+            log.info("[KAFKA-ADMIN-BFF] Tópico actualizado: '{}'", topicName);
+        }
+    }
+
+    public void deleteTopic(String topicName) throws Exception {
+        try (AdminClient adminClient = AdminClient.create(kafkaAdmin.getConfigurationProperties())) {
+            adminClient.deleteTopics(List.of(topicName)).all().get(10, TimeUnit.SECONDS);
+            log.info("[KAFKA-ADMIN-BFF] Tópico eliminado: '{}'", topicName);
+        }
     }
 }

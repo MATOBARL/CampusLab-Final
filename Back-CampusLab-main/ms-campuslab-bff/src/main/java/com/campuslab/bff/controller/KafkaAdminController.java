@@ -41,4 +41,41 @@ public class KafkaAdminController {
                 "key", key
         ));
     }
+
+    @PostMapping("/topics")
+    public ResponseEntity<Object> createTopic(
+            @RequestParam String name,
+            @RequestParam(defaultValue = "3") int partitions,
+            @RequestParam(defaultValue = "3") short replicationFactor,
+            @RequestBody(required = false) Map<String, String> configs) {
+        try {
+            kafkaAdminMonitorService.createTopic(name, partitions, replicationFactor, configs);
+            return ResponseEntity.ok(Map.of("status", "CREATED", "topic", name));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/topics/{name}")
+    public ResponseEntity<Object> updateTopic(
+            @PathVariable String name,
+            @RequestParam(required = false) Integer partitions,
+            @RequestBody(required = false) Map<String, String> configs) {
+        try {
+            kafkaAdminMonitorService.updateTopicConfig(name, partitions, configs);
+            return ResponseEntity.ok(Map.of("status", "UPDATED", "topic", name));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/topics/{name}")
+    public ResponseEntity<Object> deleteTopic(@PathVariable String name) {
+        try {
+            kafkaAdminMonitorService.deleteTopic(name);
+            return ResponseEntity.ok(Map.of("status", "DELETED", "topic", name));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
 }

@@ -16,7 +16,7 @@ public class KafkaTopicConfig {
     public NewTopic bookingsStreamTopic() {
         return TopicBuilder.name(BOOKINGS_STREAM_TOPIC)
                 .partitions(3)
-                .replicas(1)
+                .replicas(3)
                 // Retención de 7 días (en milisegundos) y política delete
                 .config(TopicConfig.RETENTION_MS_CONFIG, "604800000")
                 .config(TopicConfig.CLEANUP_POLICY_CONFIG, TopicConfig.CLEANUP_POLICY_DELETE)
@@ -27,7 +27,7 @@ public class KafkaTopicConfig {
     public NewTopic analyticsMetricsTopic() {
         return TopicBuilder.name(ANALYTICS_METRICS_TOPIC)
                 .partitions(2)
-                .replicas(1)
+                .replicas(3)
                 // Retención de 30 días y política compact,delete para métricas analíticas
                 .config(TopicConfig.RETENTION_MS_CONFIG, "2592000000")
                 .config(TopicConfig.CLEANUP_POLICY_CONFIG, "compact,delete")
